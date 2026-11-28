@@ -495,11 +495,12 @@ function lateMin(s,ds){const r=A[ds]?.[s.id];if(!r)return 0;if(r.manual&&r.statu
  const T=timing(s,ds),i=toH(p[0]);if(i>=T.mid)return 0;const m=Math.round((i-T.start)*60);return m>0?m:0}
 function lateMonth(s,ds){const ym=ds.slice(0,7),last=+ds.slice(8);let tot=0;const days=[];
  for(let d=1;d<=last;d++){const x=`${ym}-${pad(d)}`;if(isOff(x)||(s.joined&&x<s.joined))continue;const m=lateMin(s,x);if(m>0){tot+=m;days.push({d:x,m})}}return{tot,n:days.length,days}}
+const en=m=>m>=60?`${Math.floor(m/60)} hr${m%60?' '+m%60+' min':''}`:`${m} min`;
 function lateText(s,ds){const m=lateMin(s,ds),L=lateMonth(s,ds),r=A[ds][s.id],T=timing(s,ds);
- let t=`नमस्ते ${s.name} जी 🙏\nआज (${fd(ds)}) आप स्कूल के समय ${hmf(T.start)} से *${hin(m)} लेट* आए हैं (आपका IN: ${pun(r)[0]}).\n`;
- if(L.n>1){const sh=L.days.slice(-6);t+=`\nइस महीने की लेट${L.days.length>6?' (पिछले 6 दिन)':''}:\n`+sh.map(x=>`• ${fd(x.d)}: ${hin(x.m)}`).join('\n')+`\n\n*इस महीने अब तक कुल ${hin(L.tot)} लेट (${L.n} दिन)*\n`}
- else t+=`\nइस महीने की यह पहली लेट है।\n`;
- return t+`\nकृपया रोज़ समय पर आने का प्रयास करें। धन्यवाद 🙏\n- Delhi School of Brilliants`}
+ let t=`Dear ${s.name},\nToday (${fd(ds)}) you arrived *${en(m)} late* (school start ${hmf(T.start)}; your IN: ${pun(r)[0]}).\n`;
+ if(L.n>1){const sh=L.days.slice(-6);t+=`\nLate arrivals this month${L.days.length>6?' (last 6 days)':''}:\n`+sh.map(x=>`• ${fd(x.d)}: ${en(x.m)}`).join('\n')+`\n\n*Total late this month so far: ${en(L.tot)} (${L.n} days)*\n`}
+ else t+=`\nThis is your first late arrival this month.\n`;
+ return t+`\nPlease try to arrive on time every day. Thank you.\n- Delhi School of Brilliants`}
 window.sendLate=(id,ds)=>{ds=ds||ld();const s=S.staff.find(x=>x.id===id);if(!s)return;if(lateMin(s,ds)<=0)return toast('This staff is not late','e');
  window._waT=encodeURIComponent(lateText(s,ds));const p=(s.phone||'').replace(/\D/g,''),ph=p.length===10?'91'+p:p;
  if(!ph)toast('No WhatsApp number saved for '+s.name+' - choose the contact in WhatsApp','e');

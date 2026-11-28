@@ -44,7 +44,7 @@ body{font-family:system-ui,sans-serif;background:#020617;color:#f1f5f9}
   <button onclick="askPin('rec')" class="bg-indigo-600 px-4 py-2 rounded-full text-sm font-semibold">➕ Operator</button>
   <button onclick="askPin('admin')" class="bg-slate-700 px-4 py-2 rounded-full text-sm font-semibold">🔒 Admin</button></div>
  <h1 class="text-2xl font-black mb-1 text-center px-2">🏫 Delhi School of Brilliants</h1>
- <p class="text-slate-400 text-xs mb-3">Face Attendance Kiosk v10.7</p>
+ <p class="text-slate-400 text-xs mb-3">Face Attendance Kiosk v10.8</p>
  <div class="relative mb-3"><video id="kv" class="vc" autoplay muted playsinline></video>
   <svg class="ring" viewBox="0 0 260 260"><circle cx="130" cy="130" r="122" stroke="rgba(255,255,255,.1)"/><circle id="kr" cx="130" cy="130" r="122" stroke="#10b981" stroke-dasharray="767" stroke-dashoffset="767" style="transition:stroke-dashoffset .2s"/></svg></div>
  <div id="kname" class="mb-3 px-6 py-3 rounded-xl bg-slate-900 border border-slate-700 text-sm font-bold text-slate-300 min-w-[280px] text-center">Position face in camera...</div>
@@ -128,6 +128,11 @@ body{font-family:system-ui,sans-serif;background:#020617;color:#f1f5f9}
    <div class="font-bold">⏰ Late today - WhatsApp reminder</div>
    <div class="text-[11px] text-slate-500">Minutes are counted from the announced school start time. Month total keeps adding every day.</div>
    <div id="opLate" class="space-y-1"></div></div>
+  <details class="gp p-4 rounded-2xl w-full max-w-md border border-green-500/40">
+   <summary class="font-bold cursor-pointer">📱 Staff WhatsApp numbers <span id="phCount" class="text-xs font-normal text-slate-400"></span></summary>
+   <div class="text-[11px] text-slate-500 my-2">Type each person's own WhatsApp number (10 digits), then press Save once at the bottom. Empty boxes are marked red.</div>
+   <div id="opPhones" class="space-y-1 max-h-96 overflow-y-auto"></div>
+   <button onclick="savePhones()" class="w-full bg-green-600 py-3 rounded-xl font-bold mt-3">💾 Save all numbers</button></details>
   <div class="gp p-4 rounded-2xl w-full max-w-md space-y-2 border border-indigo-500/40">
    <div class="font-bold">📷 Re-scan a staff face</div>
    <select id="rsSel" class="inp"></select>
@@ -501,6 +506,14 @@ window.sendLate=(id,ds)=>{ds=ds||ld();const s=S.staff.find(x=>x.id===id);if(!s)r
  waOpen(ph);const r=A[ds][id];r.lateMsg=hm();saveAtt(ds,id);klog(`late msg: ${s.name} ${lateMin(s,ds)} min`);refreshAdmin()};
 function renderOpLate(){const ds=ld();const rows=S.staff.map(s=>({s,m:lateMin(s,ds)})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m);
  $('opLate').innerHTML=rows.map(({s,m})=>{const L=lateMonth(s,ds),r=A[ds][s.id];return`<div class="flex items-center justify-between gap-2 bg-slate-900 rounded-lg px-3 py-2"><div class="min-w-0"><div class="font-bold truncate">${esc(s.name)}</div><div class="text-xs text-amber-300">${m} min today · month total ${L.tot} min (${L.n} days)${s.phone?'':' · <span class="text-red-400">no number</span>'}</div></div><button onclick="sendLate('${s.id}')" class="shrink-0 bg-green-600 px-3 py-1.5 rounded-lg text-xs font-bold">💬 ${r.lateMsg?'✔ '+r.lateMsg:'Send'}</button></div>`}).join('')||'<div class="text-slate-500 text-xs">No one is late today 👍</div>'}
+function renderPhones(){const n=S.staff.filter(s=>s.phone).length;$('phCount').textContent=`(${n} of ${S.staff.length} saved)`;
+ $('opPhones').innerHTML=sortedStaff().map(s=>`<div class="flex items-center gap-2 bg-slate-900 rounded-lg px-2 py-1.5"><div class="flex-1 min-w-0 text-sm truncate">${esc(s.name)} <span class="text-[10px] text-slate-500">${esc(s.id)}</span></div><input id="pn_${s.id}" type="tel" inputmode="numeric" maxlength="13" value="${esc(s.phone||'')}" placeholder="10-digit number" class="w-36 bg-slate-800 border ${s.phone?'border-slate-700':'border-red-500/60'} rounded px-2 py-1 text-sm text-white"></div>`).join('')||'<div class="text-slate-500 text-xs">No staff yet</div>'}
+window.savePhones=()=>{const bad=[],upd=[];
+ for(const s of S.staff){const el=$('pn_'+s.id);if(!el)continue;const v=(el.value||'').replace(/\D/g,'');
+  if(v&&!(v.length===10||(v.length===12&&v.startsWith('91'))))bad.push(s.name);else upd.push([s,v])}
+ if(bad.length)return toast('Fix number for: '+bad.slice(0,3).join(', ')+(bad.length>3?' +'+(bad.length-3)+' more':''),'e');
+ let ch=0;upd.forEach(([s,v])=>{if((s.phone||'')!==v){s.phone=v;ch++}});
+ if(!ch)return toast('Nothing changed');saveCore();renderPhones();renderOpLate();klog(`phone numbers saved: ${ch}`);toast(`Saved ${ch} number(s)`,'s')};
 function opSummary(){renderOpLate();const{o}=todayData();$('opSum').textContent=`Today: Present ${o.Present.length} · Late ${o.Late.length} · Half-day ${o['Half-Day'].length} · Absent/Not arrived ${o.Absent.length} (of ${S.staff.length})`}
 window.waOpen=p=>window.open(p?`https://wa.me/${p}?text=${window._waT}`:`https://wa.me/?text=${window._waT}`,'_blank');
 function waSend(tx){if(!S.staff.length)return toast('No staff registered yet','e');window._waT=encodeURIComponent(tx);
@@ -547,7 +560,7 @@ window.rescanFace=(id,mode)=>{const s=S.staff.find(x=>x.id===id);if(!s)return;re
  $('rName').value=s.name;$('rRole').value=s.role||'x';rescanUI(true);
  $('rcTitle').textContent=(mode==='add'?'➕ Add more face samples: ':'📷 Re-scan face: ')+s.name+' ('+s.id+')';
  $('rSaveBtn').textContent=mode==='add'?'Save added samples':'Save new face scan';$('rcTitle').scrollIntoView({behavior:'smooth'})};
-async function openRec(){$('rec').classList.add('on');opSummary();fillRs();if(!$('rpFrom').value)rpQuick('today');$('rSaveBtn').classList.add('hidden');$('rScanBtn').classList.remove('hidden');$('rScanBtn').disabled=false;$('rimg').classList.add('hidden');$('rbar').style.width=0;samples=[];photo=null;
+async function openRec(){$('rec').classList.add('on');opSummary();fillRs();renderPhones();if(!$('rpFrom').value)rpQuick('today');$('rSaveBtn').classList.add('hidden');$('rScanBtn').classList.remove('hidden');$('rScanBtn').disabled=false;$('rimg').classList.add('hidden');$('rbar').style.width=0;samples=[];photo=null;
  $('rName').value='';$('rRole').value='';$('rPhone').value='';try{rStream=await camera($('rv'))}catch(e){toast('Camera denied','e')}}
 window.closeRec=()=>{rescanId=null;rescanUI(false);$('rec').classList.remove('on');rStream&&rStream.getTracks().forEach(t=>t.stop())};
 window.deepScan=async()=>{if(!ready)return toast('AI still loading','e');const b=$('rScanBtn');b.disabled=true;samples=[];photo=null;$('rbar').style.width=0;

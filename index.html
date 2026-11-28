@@ -44,7 +44,7 @@ body{font-family:system-ui,sans-serif;background:#020617;color:#f1f5f9}
   <button onclick="askPin('rec')" class="bg-indigo-600 px-4 py-2 rounded-full text-sm font-semibold">➕ Operator</button>
   <button onclick="askPin('admin')" class="bg-slate-700 px-4 py-2 rounded-full text-sm font-semibold">🔒 Admin</button></div>
  <h1 class="text-2xl font-black mb-1 text-center px-2">🏫 Delhi School of Brilliants</h1>
- <p class="text-slate-400 text-xs mb-3">Face Attendance Kiosk v10.6</p>
+ <p class="text-slate-400 text-xs mb-3">Face Attendance Kiosk v10.8</p>
  <div class="relative mb-3"><video id="kv" class="vc" autoplay muted playsinline></video>
   <svg class="ring" viewBox="0 0 260 260"><circle cx="130" cy="130" r="122" stroke="rgba(255,255,255,.1)"/><circle id="kr" cx="130" cy="130" r="122" stroke="#10b981" stroke-dasharray="767" stroke-dashoffset="767" style="transition:stroke-dashoffset .2s"/></svg></div>
  <div id="kname" class="mb-3 px-6 py-3 rounded-xl bg-slate-900 border border-slate-700 text-sm font-bold text-slate-300 min-w-[280px] text-center">Position face in camera...</div>
@@ -124,6 +124,15 @@ body{font-family:system-ui,sans-serif;background:#020617;color:#f1f5f9}
    <button onclick="rpWA()" class="w-full bg-green-600 py-3 rounded-xl font-bold">💬 Send WhatsApp to Admin</button>
    <div class="grid grid-cols-2 gap-2"><button onclick="rpPDF()" class="bg-red-600 py-2 rounded-xl font-bold text-sm">📄 Download PDF</button><button onclick="rpShare()" class="bg-slate-700 py-2 rounded-xl font-bold text-sm">📤 Share PDF</button></div>
    <div class="text-[11px] text-slate-500">Pick one day or any date range. One day: who came, IN/OUT, who is absent. Many days: counts per staff + day-wise grid.</div></div>
+  <div class="gp p-4 rounded-2xl w-full max-w-md space-y-2 border border-amber-500/40">
+   <div class="font-bold">⏰ Late today - WhatsApp reminder</div>
+   <div class="text-[11px] text-slate-500">Minutes are counted from the announced school start time. Month total keeps adding every day.</div>
+   <div id="opLate" class="space-y-1"></div></div>
+  <details class="gp p-4 rounded-2xl w-full max-w-md border border-green-500/40">
+   <summary class="font-bold cursor-pointer">📱 Staff WhatsApp numbers <span id="phCount" class="text-xs font-normal text-slate-400"></span></summary>
+   <div class="text-[11px] text-slate-500 my-2">Type each person's own WhatsApp number (10 digits), then press Save once at the bottom. Empty boxes are marked red.</div>
+   <div id="opPhones" class="space-y-1 max-h-96 overflow-y-auto"></div>
+   <button onclick="savePhones()" class="w-full bg-green-600 py-3 rounded-xl font-bold mt-3">💾 Save all numbers</button></details>
   <div class="gp p-4 rounded-2xl w-full max-w-md space-y-2 border border-indigo-500/40">
    <div class="font-bold">📷 Re-scan a staff face</div>
    <select id="rsSel" class="inp"></select>
@@ -134,6 +143,7 @@ body{font-family:system-ui,sans-serif;background:#020617;color:#f1f5f9}
   <input id="rName" class="inp" placeholder="Full name">
   <select id="rCat" class="inp"><option value="Teacher">Teacher</option><option value="Driver">Driver</option><option value="Maid">Maid</option><option value="Helper">Helping Staff / Other Helper</option></select>
   <input id="rRole" class="inp" placeholder="Role (e.g. Maths Teacher, Bus Driver)">
+  <input id="rPhone" type="tel" inputmode="numeric" class="inp" placeholder="WhatsApp number (optional)">
   <div class="text-center">
    <div class="relative w-44 h-44 mx-auto rounded-full overflow-hidden border-4 border-indigo-500 mb-2 bg-slate-950">
     <video id="rv" class="w-full h-full object-cover" style="transform:scaleX(-1)" autoplay muted playsinline></video>
@@ -322,7 +332,7 @@ function renderToday(){const ds=tDate||ld(),rs=A[ds]||{};let p=0,a=0,l=0,h='';
  {const P=SP(ds);$('holNote').textContent=isOff(ds)?'🎉 '+(ds===ld()?'Today':fd(ds))+' is '+(S.holidays[ds]||'Sunday')+' (holiday)':`${seasonFor(ds)} timing: start ${P.start}, grace ${P.grace} min, closes ${P.close}`}
  S.staff.forEach(s=>{const r=rs[s.id];const st=r?r.status:'-';
   if(st==='Present')p++;else if(st==='Late'||st==='Half-Day')l++;else a++;
-  h+=`<tr><td class="p-3"><b>${esc(s.name)}</b><div class="text-xs text-slate-400">${esc(s.id)} · ${catName(s.cat)} · ${esc(s.role)}</div>${r&&pun(r).length>2?`<div class="text-xs text-red-400">${punchText(r)}${gapMin(r)?' · gap '+hmm(gapMin(r)):''}</div>`:''}</td><td class="p-3 font-bold text-emerald-300">${r?.inTime||'--'}</td><td class="p-3 font-bold text-sky-300">${r?.outTime||'--'}</td><td class="p-3"><select class="bg-slate-800 border border-slate-700 rounded p-1" onchange="setStatus('${s.id}',this.value)">${['-','Present','Late','Half-Day','Absent','Auto'].map(o=>`<option value="${o}" ${o===st?'selected':''}>${o==='Auto'?'Auto (recalc)':o}</option>`).join('')}</select></td></tr>`});
+  h+=`<tr><td class="p-3"><b>${esc(s.name)}</b><div class="text-xs text-slate-400">${esc(s.id)} · ${catName(s.cat)} · ${esc(s.role)}</div>${r&&pun(r).length>2?`<div class="text-xs text-red-400">${punchText(r)}${gapMin(r)?' · gap '+hmm(gapMin(r)):''}</div>`:''}${(()=>{const m=lateMin(s,ds);if(!m)return'';const L=lateMonth(s,ds);return`<div class="text-xs text-amber-300">⏰ ${m} min late · month total ${L.tot} min (${L.n} days)</div>`})()}</td><td class="p-3 font-bold text-emerald-300">${r?.inTime||'--'}</td><td class="p-3 font-bold text-sky-300">${r?.outTime||'--'}</td><td class="p-3"><select class="bg-slate-800 border border-slate-700 rounded p-1" onchange="setStatus('${s.id}',this.value)">${['-','Present','Late','Half-Day','Absent','Auto'].map(o=>`<option value="${o}" ${o===st?'selected':''}>${o==='Auto'?'Auto (recalc)':o}</option>`).join('')}</select>${lateMin(s,ds)>0?`<div><button onclick="sendLate('${s.id}','${ds}')" class="mt-1 bg-green-600 px-2 py-1 rounded text-xs font-bold">💬 Late msg${r&&r.lateMsg?' ✔ '+r.lateMsg:''}</button>${s.phone?'':'<div class="text-[10px] text-amber-400">no number saved</div>'}</div>`:''}</td></tr>`});
  $('sT').textContent=S.staff.length;$('sP').textContent=p;$('sA').textContent=a;$('sL').textContent=l;
  $('todayTb').innerHTML=h||'<tr><td class="p-4 text-slate-500" colspan="4">No staff yet. Use Operator → register staff.</td></tr>'}
 window.setStatus=(id,v)=>{if(v==='-')return;const ds=tDate||ld();A[ds]=A[ds]||{};const r=A[ds][id]||{inTime:null,outTime:null};
@@ -412,13 +422,14 @@ window.renderStaff=()=>{const q=$('q').value.trim().toLowerCase(),qc=$('qc').val
   <label>IN time<input id="ci_${s.id}" type="time" value="${s.customInTime||''}" class="inp !p-1"></label>
   <label>OUT time<input id="co_${s.id}" type="time" value="${s.customOutTime||''}" class="inp !p-1"></label>
   <label class="col-span-2">Name (with Mr/Mrs/Dr/Sir/Ma'am if wanted)<input id="nm_${s.id}" value="${esc(s.name)}" class="inp !p-1"></label>
-  <label class="col-span-2">Role<input id="ro_${s.id}" value="${esc(s.role)}" class="inp !p-1"></label></div>
+  <label class="col-span-2">Role<input id="ro_${s.id}" value="${esc(s.role)}" class="inp !p-1"></label>
+  <label class="col-span-2">WhatsApp number (for late reminders)<input id="ph_${s.id}" type="tel" inputmode="numeric" value="${esc(s.phone||'')}" placeholder="98XXXXXXXX" class="inp !p-1"></label></div>
  <div class="text-[11px] text-slate-400 mb-2">Blank IN/OUT = default (${hmf(T.start)} – ${hmf(T.close)})</div>
  <div class="flex gap-2"><button onclick="saveStaff('${s.id}')" class="flex-1 bg-emerald-600 py-1.5 rounded font-bold text-sm">Save</button><button onclick="delStaff('${s.id}')" class="bg-red-600/30 text-red-400 px-3 rounded">🗑</button></div></div></div>`}).join('')||'<p class="text-slate-500">No staff found.</p>'};
 window.saveStaff=id=>{const s=S.staff.find(x=>x.id===id);if(!s)return;
  const i=$('ci_'+id).value,o=$('co_'+id).value;if(i&&o&&i>=o)return toast('OUT time must be after IN time','e');
  const nm=$('nm_'+id).value.trim();if(!nm)return toast('Name cannot be empty','e');s.name=nm;
- s.salary=parseFloat($('sal_'+id).value)||0;s.cat=$('ca_'+id).value;s.customInTime=i;s.customOutTime=o;s.role=$('ro_'+id).value;saveCore();toast('Saved','s');renderStaff()};
+ s.salary=parseFloat($('sal_'+id).value)||0;s.cat=$('ca_'+id).value;s.customInTime=i;s.customOutTime=o;s.role=$('ro_'+id).value;{const ph=($('ph_'+id).value||'').replace(/\D/g,'');if(ph&&ph.length<10)return toast('WhatsApp number must be 10 digits (or with 91)','e');s.phone=ph}saveCore();toast('Saved','s');renderStaff()};
 window.delStaff=id=>{const s=S.staff.find(x=>x.id===id);if(!s||!confirm(`Delete ${s.name}? Attendance history stays but the staff is removed.`))return;
  S.staff=S.staff.filter(x=>x.id!==id);saveCore();buildMatcher();renderStaff();toast('Deleted')};
 
@@ -478,7 +489,33 @@ function reportText(ds=ld()){const{o}=dayData(ds);const dn=new Date(ds+'T00:00:0
  const sec=(k,ic,lab,f)=>{if(o[k].length)t+=`\n${ic} *${lab} (${o[k].length})*\n`+o[k].map(f).join('\n')+'\n'};
  sec('Present','✅','Present',line);sec('Late','⚠️','Late',line);sec('Half-Day','🌓','Half-Day',line);sec('Absent','❌','Absent / Not arrived',x=>`• ${x.s.name} (${x.s.id}) - ${catName(x.s.cat)}`);
  return t+`\n📊 Total ${S.staff.length} | Present ${o.Present.length} | Late ${o.Late.length} | Half-Day ${o['Half-Day'].length} | Absent ${o.Absent.length}\n(OUT -- = not punched out yet)`}
-function opSummary(){const{o}=todayData();$('opSum').textContent=`Today: Present ${o.Present.length} · Late ${o.Late.length} · Half-day ${o['Half-Day'].length} · Absent/Not arrived ${o.Absent.length} (of ${S.staff.length})`}
+/* ---------- Late reminder: minutes counted from the ANNOUNCED start time (e.g. 07:30), NOT from the salary grace limit ---------- */
+const hin=m=>m>=60?`${Math.floor(m/60)} घंटे${m%60?' '+m%60+' मिनट':''}`:`${m} मिनट`;
+function lateMin(s,ds){const r=A[ds]?.[s.id];if(!r)return 0;if(r.manual&&r.status==='Present')return 0;const p=pun(r);if(!p.length)return 0;
+ const T=timing(s,ds),i=toH(p[0]);if(i>=T.mid)return 0;const m=Math.round((i-T.start)*60);return m>0?m:0}
+function lateMonth(s,ds){const ym=ds.slice(0,7),last=+ds.slice(8);let tot=0;const days=[];
+ for(let d=1;d<=last;d++){const x=`${ym}-${pad(d)}`;if(isOff(x)||(s.joined&&x<s.joined))continue;const m=lateMin(s,x);if(m>0){tot+=m;days.push({d:x,m})}}return{tot,n:days.length,days}}
+const en=m=>m>=60?`${Math.floor(m/60)} hr${m%60?' '+m%60+' min':''}`:`${m} min`;
+function lateText(s,ds){const m=lateMin(s,ds),L=lateMonth(s,ds),r=A[ds][s.id],T=timing(s,ds);
+ let t=`Dear ${s.name},\nToday (${fd(ds)}) you arrived *${en(m)} late* (school start ${hmf(T.start)}; your IN: ${pun(r)[0]}).\n`;
+ if(L.n>1){const sh=L.days.slice(-6);t+=`\nLate arrivals this month${L.days.length>6?' (last 6 days)':''}:\n`+sh.map(x=>`• ${fd(x.d)}: ${en(x.m)}`).join('\n')+`\n\n*Total late this month so far: ${en(L.tot)} (${L.n} days)*\n`}
+ else t+=`\nThis is your first late arrival this month.\n`;
+ return t+`\nPlease try to arrive on time every day. Thank you.\n- Delhi School of Brilliants`}
+window.sendLate=(id,ds)=>{ds=ds||ld();const s=S.staff.find(x=>x.id===id);if(!s)return;if(lateMin(s,ds)<=0)return toast('This staff is not late','e');
+ window._waT=encodeURIComponent(lateText(s,ds));const p=(s.phone||'').replace(/\D/g,''),ph=p.length===10?'91'+p:p;
+ if(!ph)toast('No WhatsApp number saved for '+s.name+' - choose the contact in WhatsApp','e');
+ waOpen(ph);const r=A[ds][id];r.lateMsg=hm();saveAtt(ds,id);klog(`late msg: ${s.name} ${lateMin(s,ds)} min`);refreshAdmin()};
+function renderOpLate(){const ds=ld();const rows=S.staff.map(s=>({s,m:lateMin(s,ds)})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m);
+ $('opLate').innerHTML=rows.map(({s,m})=>{const L=lateMonth(s,ds),r=A[ds][s.id];return`<div class="flex items-center justify-between gap-2 bg-slate-900 rounded-lg px-3 py-2"><div class="min-w-0"><div class="font-bold truncate">${esc(s.name)}</div><div class="text-xs text-amber-300">${m} min today · month total ${L.tot} min (${L.n} days)${s.phone?'':' · <span class="text-red-400">no number</span>'}</div></div><button onclick="sendLate('${s.id}')" class="shrink-0 bg-green-600 px-3 py-1.5 rounded-lg text-xs font-bold">💬 ${r.lateMsg?'✔ '+r.lateMsg:'Send'}</button></div>`}).join('')||'<div class="text-slate-500 text-xs">No one is late today 👍</div>'}
+function renderPhones(){const n=S.staff.filter(s=>s.phone).length;$('phCount').textContent=`(${n} of ${S.staff.length} saved)`;
+ $('opPhones').innerHTML=sortedStaff().map(s=>`<div class="flex items-center gap-2 bg-slate-900 rounded-lg px-2 py-1.5"><div class="flex-1 min-w-0 text-sm truncate">${esc(s.name)} <span class="text-[10px] text-slate-500">${esc(s.id)}</span></div><input id="pn_${s.id}" type="tel" inputmode="numeric" maxlength="13" value="${esc(s.phone||'')}" placeholder="10-digit number" class="w-36 bg-slate-800 border ${s.phone?'border-slate-700':'border-red-500/60'} rounded px-2 py-1 text-sm text-white"></div>`).join('')||'<div class="text-slate-500 text-xs">No staff yet</div>'}
+window.savePhones=()=>{const bad=[],upd=[];
+ for(const s of S.staff){const el=$('pn_'+s.id);if(!el)continue;const v=(el.value||'').replace(/\D/g,'');
+  if(v&&!(v.length===10||(v.length===12&&v.startsWith('91'))))bad.push(s.name);else upd.push([s,v])}
+ if(bad.length)return toast('Fix number for: '+bad.slice(0,3).join(', ')+(bad.length>3?' +'+(bad.length-3)+' more':''),'e');
+ let ch=0;upd.forEach(([s,v])=>{if((s.phone||'')!==v){s.phone=v;ch++}});
+ if(!ch)return toast('Nothing changed');saveCore();renderPhones();renderOpLate();klog(`phone numbers saved: ${ch}`);toast(`Saved ${ch} number(s)`,'s')};
+function opSummary(){renderOpLate();const{o}=todayData();$('opSum').textContent=`Today: Present ${o.Present.length} · Late ${o.Late.length} · Half-day ${o['Half-Day'].length} · Absent/Not arrived ${o.Absent.length} (of ${S.staff.length})`}
 window.waOpen=p=>window.open(p?`https://wa.me/${p}?text=${window._waT}`:`https://wa.me/?text=${window._waT}`,'_blank');
 function waSend(tx){if(!S.staff.length)return toast('No staff registered yet','e');window._waT=encodeURIComponent(tx);
  const ph=(S.settings.phones||'').split(',').map(p=>p.replace(/\D/g,'')).filter(Boolean).map(p=>p.length===10?'91'+p:p);
@@ -517,15 +554,15 @@ let rStream=null,samples=[],photo=null,rescanId=null,rescanMode='replace';
 function luma(v){const c=document.createElement('canvas');c.width=64;c.height=48;const x=c.getContext('2d');x.drawImage(v,0,0,64,48);const p=x.getImageData(0,0,64,48).data;let s=0;for(let i=0;i<p.length;i+=4)s+=.299*p[i]+.587*p[i+1]+.114*p[i+2];return s/(p.length/4)}
 function resetScan(){$('rSaveBtn').classList.add('hidden');$('rScanBtn').classList.remove('hidden');$('rScanBtn').disabled=false;$('rimg').classList.add('hidden');$('rbar').style.width=0;samples=[];photo=null;$('rmsg').textContent='The scan will ask you to look straight, then turn slightly left, right and tilt'}
 function fillRs(){const v=$('rsSel').value;$('rsSel').innerHTML=sortedStaff().map(s=>`<option value="${s.id}">${esc(s.name)} - ${esc(s.id)}</option>`).join('')||'<option value="">No staff</option>';if(v)$('rsSel').value=v}
-function rescanUI(on){['rName','rCat','rRole'].forEach(i=>$(i).classList.toggle('hidden',on));$('rCancel').classList.toggle('hidden',!on);if(!on){$('rcTitle').textContent='➕ Register new staff';$('rSaveBtn').textContent='Save & Register'}}
+function rescanUI(on){['rName','rCat','rRole','rPhone'].forEach(i=>$(i).classList.toggle('hidden',on));$('rCancel').classList.toggle('hidden',!on);if(!on){$('rcTitle').textContent='➕ Register new staff';$('rSaveBtn').textContent='Save & Register'}}
 window.startRescan=m=>{const id=$('rsSel').value;if(!id)return toast('Select a staff member','e');rescanFace(id,m)};
 window.cancelRescan=()=>{rescanId=null;rescanUI(false);resetScan()};
 window.rescanFace=(id,mode)=>{const s=S.staff.find(x=>x.id===id);if(!s)return;rescanId=id;rescanMode=mode;resetScan();if(!rStream||!rStream.active)camera($('rv')).then(x=>rStream=x).catch(()=>{});
  $('rName').value=s.name;$('rRole').value=s.role||'x';rescanUI(true);
  $('rcTitle').textContent=(mode==='add'?'➕ Add more face samples: ':'📷 Re-scan face: ')+s.name+' ('+s.id+')';
  $('rSaveBtn').textContent=mode==='add'?'Save added samples':'Save new face scan';$('rcTitle').scrollIntoView({behavior:'smooth'})};
-async function openRec(){$('rec').classList.add('on');opSummary();fillRs();if(!$('rpFrom').value)rpQuick('today');$('rSaveBtn').classList.add('hidden');$('rScanBtn').classList.remove('hidden');$('rScanBtn').disabled=false;$('rimg').classList.add('hidden');$('rbar').style.width=0;samples=[];photo=null;
- $('rName').value='';$('rRole').value='';try{rStream=await camera($('rv'))}catch(e){toast('Camera denied','e')}}
+async function openRec(){$('rec').classList.add('on');opSummary();fillRs();renderPhones();if(!$('rpFrom').value)rpQuick('today');$('rSaveBtn').classList.add('hidden');$('rScanBtn').classList.remove('hidden');$('rScanBtn').disabled=false;$('rimg').classList.add('hidden');$('rbar').style.width=0;samples=[];photo=null;
+ $('rName').value='';$('rRole').value='';$('rPhone').value='';try{rStream=await camera($('rv'))}catch(e){toast('Camera denied','e')}}
 window.closeRec=()=>{rescanId=null;rescanUI(false);$('rec').classList.remove('on');rStream&&rStream.getTracks().forEach(t=>t.stop())};
 window.deepScan=async()=>{if(!ready)return toast('AI still loading','e');const b=$('rScanBtn');b.disabled=true;samples=[];photo=null;$('rbar').style.width=0;
  const v=$('rv'),bad={dark:0,bright:0,none:0,small:0},fs=[],tot=9;let y0=0,p0=0,sgn=0,got=0;
@@ -562,7 +599,7 @@ window.saveNewStaff=()=>{const n=$('rName').value.trim(),r=$('rRole').value.trim
  {const nr=nearest(samples,null).filter(x=>x.d<0.5).slice(0,3);
   if(nr.length){const same=nr[0].d<0.35;if(!confirm((same?'⚠ This face is almost the same as an existing staff - maybe already registered!\n':'This face is a little close to another staff.\n')+nr.map(x=>x.s.name+' ('+x.s.id+') closeness '+x.d.toFixed(2)).join('\n')+'\n\nBelow 0.35 = same person, above 0.45 = different person.\nRegister as a NEW person anyway?'))return}}
  const cat=$('rCat').value,pre=(CATS[cat]||CATS.Teacher)[0];const nums=S.staff.filter(s=>s.id.startsWith(pre+'-')).map(s=>parseInt(s.id.split('-')[1])||100);const id=pre+'-'+(Math.max(100,...nums)+1);
- S.staff.push({id,cat,name:n,role:r,salary:0,customInTime:'',customOutTime:'',joined:ld(),photo,faceDescriptors:samples});
+ S.staff.push({id,cat,name:n,role:r,phone:($('rPhone').value||'').replace(/\D/g,''),salary:0,customInTime:'',customOutTime:'',joined:ld(),photo,faceDescriptors:samples});
  saveCore();buildMatcher();speak(`${n} registered`);alert(`Registered: ${n}\nCategory: ${catName(cat)}\nUnique code: ${id}`);toast(`Registered ${n} (${id})`,'s');closeRec();refreshAdmin()};
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('SW failed',e));

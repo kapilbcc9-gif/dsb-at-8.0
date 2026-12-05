@@ -87,7 +87,7 @@ body{font-family:system-ui,sans-serif;background:#020617;color:#f1f5f9}
    <div class="gp rounded-xl overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-800/60 text-xs uppercase"><tr><th class="p-3">Staff</th><th class="p-3">Base</th><th class="p-3">Abs / HD / Late</th><th class="p-3">Ded. days</th><th class="p-3">Net</th></tr></thead><tbody id="payTb" class="divide-y divide-slate-800"></tbody></table></div></div>
   <div id="t-staff" class="tc hidden">
    <div class="flex gap-2 mb-4"><input id="q" class="inp" placeholder="Search by ID or name..." oninput="renderStaff()"><select id="qc" class="inp !w-40" onchange="renderStaff()"><option value="">All</option><option value="Teacher">Teacher</option><option value="Driver">Driver</option><option value="Maid">Maid</option><option value="Helper">Helping Staff</option></select></div>
-   <div id="staffList" class="grid md:grid-cols-2 gap-3"></div></div>
+   <button onclick="centerAllPhotos()" class="w-full mb-4 bg-slate-700 py-2 rounded-lg font-bold text-sm">🎯 Center all staff photos</button><div id="staffList" class="grid md:grid-cols-2 gap-3"></div></div>
   <div id="t-cal" class="tc hidden"><div class="gp p-4 rounded-xl max-w-2xl mx-auto">
    <div class="flex justify-between items-center mb-3"><button onclick="calMove(-1)" class="bg-slate-800 px-3 py-1.5 rounded-lg">‹</button><b id="calTitle"></b><button onclick="calMove(1)" class="bg-slate-800 px-3 py-1.5 rounded-lg">›</button></div>
    <div class="grid grid-cols-7 gap-1 text-center text-xs text-slate-400 mb-1"><div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div></div>
@@ -120,6 +120,7 @@ body{font-family:system-ui,sans-serif;background:#020617;color:#f1f5f9}
    <div id="opSum" class="text-xs text-slate-300"></div>
    <div class="grid grid-cols-2 gap-2 text-xs"><label>From date<input id="rpFrom" type="date" class="inp !p-1"></label><label>To date<input id="rpTo" type="date" class="inp !p-1"></label></div>
    <div class="grid grid-cols-4 gap-1 text-[11px]"><button onclick="rpQuick('today')" class="bg-slate-800 py-1.5 rounded-lg">Today</button><button onclick="rpQuick('yest')" class="bg-slate-800 py-1.5 rounded-lg">Yesterday</button><button onclick="rpQuick('month')" class="bg-slate-800 py-1.5 rounded-lg">This month</button><button onclick="rpQuick('last')" class="bg-slate-800 py-1.5 rounded-lg">Last month</button></div>
+   <label class="text-xs text-slate-300">Report for category<select id="rpCat" class="inp !p-1 mt-1"><option value="">All categories (separate sections)</option><option value="Teacher">Teachers</option><option value="Maid">Maids</option><option value="Driver">Drivers</option><option value="Helper">Helping Staff</option></select></label>
    <label class="flex items-center gap-2 text-xs text-slate-300"><input id="rpTimes" type="checkbox"> Include IN/OUT times for every day (PDF)</label>
    <button onclick="rpWA()" class="w-full bg-green-600 py-3 rounded-xl font-bold">💬 Send WhatsApp to Admin</button>
    <div class="grid grid-cols-2 gap-2"><button onclick="rpPDF()" class="bg-red-600 py-2 rounded-xl font-bold text-sm">📄 Download PDF</button><button onclick="rpShare()" class="bg-slate-700 py-2 rounded-xl font-bold text-sm">📤 Share PDF</button></div>
@@ -330,10 +331,10 @@ let tDate='';
 window.setDay=async v=>{const t=ld();if(v&&v>t){toast('Future dates not allowed','e');v=t}tDate=(!v||v===t)?'':v;const el=$('tDay');if(el){el.max=t;el.value=tDate||t}if(tDate)await fetchMonth(tDate.slice(0,7));renderToday()};
 function renderToday(){const ds=tDate||ld(),rs=A[ds]||{};let p=0,a=0,l=0,h='';
  {const P=SP(ds);$('holNote').textContent=isOff(ds)?'🎉 '+(ds===ld()?'Today':fd(ds))+' is '+(S.holidays[ds]||'Sunday')+' (holiday)':`${seasonFor(ds)} timing: start ${P.start}, grace ${P.grace} min, closes ${P.close}`}
- S.staff.forEach(s=>{const r=rs[s.id];const st=r?r.status:'-';
+ reportStaff().forEach(s=>{const r=rs[s.id];const st=r?r.status:'-';
   if(st==='Present')p++;else if(st==='Late'||st==='Half-Day')l++;else a++;
   h+=`<tr><td class="p-3"><b>${esc(s.name)}</b><div class="text-xs text-slate-400">${esc(s.id)} · ${catName(s.cat)} · ${esc(s.role)}</div>${r&&pun(r).length>2?`<div class="text-xs text-red-400">${punchText(r)}${gapMin(r)?' · gap '+hmm(gapMin(r)):''}</div>`:''}${(()=>{const m=lateMin(s,ds);if(!m)return'';const L=lateMonth(s,ds);return`<div class="text-xs text-amber-300">⏰ ${m} min late · month total ${L.tot} min (${L.n} days)</div>`})()}</td><td class="p-3 font-bold text-emerald-300">${r?.inTime||'--'}</td><td class="p-3 font-bold text-sky-300">${r?.outTime||'--'}</td><td class="p-3"><select class="bg-slate-800 border border-slate-700 rounded p-1" onchange="setStatus('${s.id}',this.value)">${['-','Present','Late','Half-Day','Absent','Auto'].map(o=>`<option value="${o}" ${o===st?'selected':''}>${o==='Auto'?'Auto (recalc)':o}</option>`).join('')}</select>${lateMin(s,ds)>0?`<div><button onclick="sendLate('${s.id}','${ds}')" class="mt-1 bg-green-600 px-2 py-1 rounded text-xs font-bold">💬 Late msg${r&&r.lateMsg?' ✔ '+r.lateMsg:''}</button>${s.phone?'':'<div class="text-[10px] text-amber-400">no number saved</div>'}</div>`:''}</td></tr>`});
- $('sT').textContent=S.staff.length;$('sP').textContent=p;$('sA').textContent=a;$('sL').textContent=l;
+ $('sT').textContent=reportStaff().length;$('sP').textContent=p;$('sA').textContent=a;$('sL').textContent=l;
  $('todayTb').innerHTML=h||'<tr><td class="p-4 text-slate-500" colspan="4">No staff yet. Use Operator → register staff.</td></tr>'}
 window.setStatus=(id,v)=>{if(v==='-')return;const ds=tDate||ld();A[ds]=A[ds]||{};const r=A[ds][id]||{inTime:null,outTime:null};
  if(v==='Auto'){const s=S.staff.find(x=>x.id===id);r.manual=false;{const p=pun(r);r.status=(s&&p.length)?((p.length%2&&ds<ld())?'Absent':classify(s,p[0],p.length%2?null:p[p.length-1],ds)):'Absent'}}
@@ -389,7 +390,7 @@ function detailRows(ym){const R=[];sortedStaff().forEach(s=>{const c=calc(s,ym),
  L.sort((a,b)=>a[0]<b[0]?-1:1).forEach(l=>R.push([fd(l[0]),s.id,s.name,l[1],l[2],l[3],l[4],l[5]]))});return R}
 function gapRows(ym){const R=[];sortedStaff().forEach(s=>{calc(s,ym).gp.forEach(x=>R.push([fd(x.d),s.id,s.name,x.txt,hmm(x.gap)]))});return R}
 window.loadPay=async()=>{const ym=$('payMonth').value||ld().slice(0,7);await fetchMonth(ym);
- $('payTb').innerHTML=S.staff.map(s=>{const c=calc(s,ym),dd=a=>a.map(x=>x.d.slice(8)).join(', ');
+ $('payTb').innerHTML=sortedStaff().map(s=>{const c=calc(s,ym),dd=a=>a.map(x=>x.d.slice(8)).join(', ');
   const det=[c.ab.length?`<span class="text-red-400">Absent: ${dd(c.ab)}</span>`:'',c.hd.length?`<span class="text-yellow-400">Half-day: ${dd(c.hd)}</span>`:'',c.lt.length?`<span class="text-blue-400">Late: ${dd(c.lt)}${c.grp?` → -${c.grp*.5} day`:''}</span>`:'',c.gp.length?`<span class="text-red-400">Gap (not deducted): ${c.gp.map(x=>x.d.slice(8)+' ('+hmm(x.gap)+')').join(', ')}</span>`:''].filter(Boolean).join('<br>');
   return`<tr><td class="p-3"><b>${esc(s.name)}</b><div class="text-xs text-slate-400">${esc(s.id)} · ${catName(s.cat)}</div></td><td class="p-3">₹${c.base}${c.base?'':' <span class="text-amber-400">⚠ set salary</span>'}</td><td class="p-3 text-xs">Abs <b class="text-red-400">${c.ab.length}</b> · HD <b class="text-yellow-400">${c.hd.length}</b> · Late <b class="text-blue-400">${c.lt.length}</b><div class="mt-1">${det}</div></td><td class="p-3 text-red-400 font-bold">${c.ded}</td><td class="p-3 text-emerald-400 font-black">₹${c.net}</td></tr>`}).join('')||'<tr><td class="p-4 text-slate-500" colspan="5">No staff</td></tr>'};
 window.dlXLSX=()=>{if(!window.XLSX)return toast('Excel library not loaded (check internet)','e');const ym=$('payMonth').value||ld().slice(0,7);
@@ -412,7 +413,7 @@ const cen=ds=>ds[0].map((_,i)=>ds.reduce((a,x)=>a+x[i],0)/ds.length);
 function nearest(smp,ex){const c=cen(smp);return S.staff.filter(s=>s.id!==ex&&(s.faceDescriptors||[]).length).map(s=>({s,d:dist(c,cen(s.faceDescriptors))})).sort((a,b)=>a.d-b.d)}
 function similar(s){if(!(s.faceDescriptors||[]).length)return null;const r=nearest(s.faceDescriptors,s.id)[0];return r?{o:r.s,d:r.d}:null}
 window.renderStaff=()=>{const q=$('q').value.trim().toLowerCase(),qc=$('qc').value;
- $('staffList').innerHTML=S.staff.filter(s=>(!q||s.id.toLowerCase().includes(q)||s.name.toLowerCase().includes(q))&&(!qc||(s.cat||'Teacher')===qc)).map(s=>{const T=timing(s,ld());return`
+ $('staffList').innerHTML=sortedStaff().filter(s=>(!q||s.id.toLowerCase().includes(q)||s.name.toLowerCase().includes(q))&&(!qc||(s.cat||'Teacher')===qc)).map(s=>{const T=timing(s,ld());return`
  <div class="gp p-3 rounded-xl flex gap-3"><img src="${s.photo||''}" class="w-14 h-14 rounded-full object-cover bg-slate-800 shrink-0">
  <div class="flex-1 min-w-0"><div class="font-bold truncate">${esc(s.name)} <span class="text-xs text-indigo-300">${esc(s.id)}</span></div>
  ${s.salary?'':'<div class="text-xs text-amber-400">⚠ Salary not set</div>'}${(()=>{const m=similar(s);return m&&m.d<0.5?`<div class="text-xs text-red-400">⚠ Face looks similar to ${esc(m.o.name)} (${m.d.toFixed(2)}) - ask operator to re-scan</div>`:''})()}
@@ -423,13 +424,14 @@ window.renderStaff=()=>{const q=$('q').value.trim().toLowerCase(),qc=$('qc').val
   <label>OUT time<input id="co_${s.id}" type="time" value="${s.customOutTime||''}" class="inp !p-1"></label>
   <label class="col-span-2">Name (with Mr/Mrs/Dr/Sir/Ma'am if wanted)<input id="nm_${s.id}" value="${esc(s.name)}" class="inp !p-1"></label>
   <label class="col-span-2">Role<input id="ro_${s.id}" value="${esc(s.role)}" class="inp !p-1"></label>
+  <label class="col-span-2 flex items-center gap-2 text-xs"><input id="ad_${s.id}" type="checkbox" ${s.admin?'checked':''}> Admin (leave out of staff attendance reports)</label>
   <label class="col-span-2">WhatsApp number (for late reminders)<input id="ph_${s.id}" type="tel" inputmode="numeric" value="${esc(s.phone||'')}" placeholder="98XXXXXXXX" class="inp !p-1"></label></div>
  <div class="text-[11px] text-slate-400 mb-2">Blank IN/OUT = default (${hmf(T.start)} – ${hmf(T.close)})</div>
- <div class="flex gap-2"><button onclick="saveStaff('${s.id}')" class="flex-1 bg-emerald-600 py-1.5 rounded font-bold text-sm">Save</button><button onclick="delStaff('${s.id}')" class="bg-red-600/30 text-red-400 px-3 rounded">🗑</button></div></div></div>`}).join('')||'<p class="text-slate-500">No staff found.</p>'};
+ <div class="flex gap-2"><button onclick="centerOne('${s.id}')" class="bg-slate-700 px-3 rounded text-xs">🎯 Center photo</button><button onclick="saveStaff('${s.id}')" class="flex-1 bg-emerald-600 py-1.5 rounded font-bold text-sm">Save</button><button onclick="delStaff('${s.id}')" class="bg-red-600/30 text-red-400 px-3 rounded">🗑</button></div></div></div>`}).join('')||'<p class="text-slate-500">No staff found.</p>'};
 window.saveStaff=id=>{const s=S.staff.find(x=>x.id===id);if(!s)return;
  const i=$('ci_'+id).value,o=$('co_'+id).value;if(i&&o&&i>=o)return toast('OUT time must be after IN time','e');
  const nm=$('nm_'+id).value.trim();if(!nm)return toast('Name cannot be empty','e');s.name=nm;
- s.salary=parseFloat($('sal_'+id).value)||0;s.cat=$('ca_'+id).value;s.customInTime=i;s.customOutTime=o;s.role=$('ro_'+id).value;{const ph=($('ph_'+id).value||'').replace(/\D/g,'');if(ph&&ph.length<10)return toast('WhatsApp number must be 10 digits (or with 91)','e');s.phone=ph}saveCore();toast('Saved','s');renderStaff()};
+ s.salary=parseFloat($('sal_'+id).value)||0;s.cat=$('ca_'+id).value;s.customInTime=i;s.customOutTime=o;s.role=$('ro_'+id).value;s.admin=!!$('ad_'+id).checked;{const ph=($('ph_'+id).value||'').replace(/\D/g,'');if(ph&&ph.length<10)return toast('WhatsApp number must be 10 digits (or with 91)','e');s.phone=ph}saveCore();toast('Saved','s');renderStaff()};
 window.delStaff=id=>{const s=S.staff.find(x=>x.id===id);if(!s||!confirm(`Delete ${s.name}? Attendance history stays but the staff is removed.`))return;
  S.staff=S.staff.filter(x=>x.id!==id);saveCore();buildMatcher();renderStaff();toast('Deleted')};
 
@@ -480,15 +482,21 @@ window.restore=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader
 function datesOf(f,t){const a=[];for(let d=new Date(f+'T00:00:00');ld(d)<=t;d.setDate(d.getDate()+1))a.push(ld(d));return a}
 function dayCode(s,ds){const r=A[ds]?.[s.id];if(isOff(ds)&&!r)return'OFF';if(ds>ld()||(s.joined&&ds<s.joined))return'-';if(!r)return'A';
  let st=effStatus(s,ds,r);if(st===null)st=r.status||'Absent';return{Present:'P',Late:'L','Half-Day':'HD',Absent:'A'}[st]||'A'}
-function dayData(ds){const rs=A[ds]||{},o={Present:[],Late:[],'Half-Day':[],Absent:[]},M={P:'Present',L:'Late',HD:'Half-Day',A:'Absent'};
- sortedStaff().forEach(s=>{const k=M[dayCode(s,ds)];if(k){const r=rs[s.id];o[k].push({s,in:r?.inTime||'--',out:r?.outTime||'--'})}});return{ds,o}}
+function dayData(ds,cat){const rs=A[ds]||{},o={Present:[],Late:[],'Half-Day':[],Absent:[]},M={P:'Present',L:'Late',HD:'Half-Day',A:'Absent'};
+ reportStaff(cat).forEach(s=>{const k=M[dayCode(s,ds)];if(k){const r=rs[s.id];o[k].push({s,in:r?.inTime||'--',out:r?.outTime||'--'})}});return{ds,o}}
 const todayData=()=>dayData(ld());
-function reportText(ds=ld()){const{o}=dayData(ds);const dn=new Date(ds+'T00:00:00').toLocaleDateString('en-IN',{weekday:'long'});
- let t=`🏫 *Delhi School of Brilliants*\n📋 *Attendance Report*\n📅 ${fd(ds)} (${dn})\n`;if(isOff(ds))t+=`🎉 Holiday: ${S.holidays[ds]||'Sunday'}\n`;
+function reportStaff(cat){return sortedStaff().filter(s=>!s.admin&&(!cat||(s.cat||'Teacher')===cat))}
+function catList(cat){return cat?[cat]:Object.keys(CATS).filter(k=>reportStaff(k).length)}
+function selCat(){const el=$('rpCat');return el?el.value:''}
+function reportBlock(ds,cat){const{o}=dayData(ds,cat);let t=`\n👥 *${catName(cat)}*\n`;
  const line=x=>`• ${x.s.name} (${x.s.id}) - IN ${x.in} | OUT ${x.out}`;
  const sec=(k,ic,lab,f)=>{if(o[k].length)t+=`\n${ic} *${lab} (${o[k].length})*\n`+o[k].map(f).join('\n')+'\n'};
- sec('Present','✅','Present',line);sec('Late','⚠️','Late',line);sec('Half-Day','🌓','Half-Day',line);sec('Absent','❌','Absent / Not arrived',x=>`• ${x.s.name} (${x.s.id}) - ${catName(x.s.cat)}`);
- return t+`\n📊 Total ${S.staff.length} | Present ${o.Present.length} | Late ${o.Late.length} | Half-Day ${o['Half-Day'].length} | Absent ${o.Absent.length}\n(OUT -- = not punched out yet)`}
+ sec('Present','✅','Present',line);sec('Late','⚠️','Late',line);sec('Half-Day','🌓','Half-Day',line);sec('Absent','❌','Absent / Not arrived',x=>`• ${x.s.name} (${x.s.id})`);
+ return t+`\n📊 Total ${reportStaff(cat).length} | Present ${o.Present.length} | Late ${o.Late.length} | Half-Day ${o['Half-Day'].length} | Absent ${o.Absent.length}\n`}
+function reportText(ds=ld(),cat){const dn=new Date(ds+'T00:00:00').toLocaleDateString('en-IN',{weekday:'long'});
+ let t=`🏫 *Delhi School of Brilliants*\n📋 *Attendance Report*\n📅 ${fd(ds)} (${dn})\n`;if(isOff(ds))t+=`🎉 Holiday: ${S.holidays[ds]||'Sunday'}\n`;
+ catList(cat).forEach(c=>t+=reportBlock(ds,c));
+ return t+`\n(OUT -- = not punched out yet)`}
 /* ---------- Late reminder: minutes counted from the ANNOUNCED start time (e.g. 07:30), NOT from the salary grace limit ---------- */
 const hin=m=>m>=60?`${Math.floor(m/60)} घंटे${m%60?' '+m%60+' मिनट':''}`:`${m} मिनट`;
 function lateMin(s,ds){const r=A[ds]?.[s.id];if(!r)return 0;if(r.manual&&r.status==='Present')return 0;const p=pun(r);if(!p.length)return 0;
@@ -505,7 +513,7 @@ window.sendLate=(id,ds)=>{ds=ds||ld();const s=S.staff.find(x=>x.id===id);if(!s)r
  window._waT=encodeURIComponent(lateText(s,ds));const p=(s.phone||'').replace(/\D/g,''),ph=p.length===10?'91'+p:p;
  if(!ph)toast('No WhatsApp number saved for '+s.name+' - choose the contact in WhatsApp','e');
  waOpen(ph);const r=A[ds][id];r.lateMsg=hm();saveAtt(ds,id);klog(`late msg: ${s.name} ${lateMin(s,ds)} min`);refreshAdmin()};
-function renderOpLate(){const ds=ld();const rows=S.staff.map(s=>({s,m:lateMin(s,ds)})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m);
+function renderOpLate(){const ds=ld();const rows=reportStaff().map(s=>({s,m:lateMin(s,ds)})).filter(x=>x.m>0);
  $('opLate').innerHTML=rows.map(({s,m})=>{const L=lateMonth(s,ds),r=A[ds][s.id];return`<div class="flex items-center justify-between gap-2 bg-slate-900 rounded-lg px-3 py-2"><div class="min-w-0"><div class="font-bold truncate">${esc(s.name)}</div><div class="text-xs text-amber-300">${m} min today · month total ${L.tot} min (${L.n} days)${s.phone?'':' · <span class="text-red-400">no number</span>'}</div></div><button onclick="sendLate('${s.id}')" class="shrink-0 bg-green-600 px-3 py-1.5 rounded-lg text-xs font-bold">💬 ${r.lateMsg?'✔ '+r.lateMsg:'Send'}</button></div>`}).join('')||'<div class="text-slate-500 text-xs">No one is late today 👍</div>'}
 function renderPhones(){const n=S.staff.filter(s=>s.phone).length;$('phCount').textContent=`(${n} of ${S.staff.length} saved)`;
  $('opPhones').innerHTML=sortedStaff().map(s=>`<div class="flex items-center gap-2 bg-slate-900 rounded-lg px-2 py-1.5"><div class="flex-1 min-w-0 text-sm truncate">${esc(s.name)} <span class="text-[10px] text-slate-500">${esc(s.id)}</span></div><input id="pn_${s.id}" type="tel" inputmode="numeric" maxlength="13" value="${esc(s.phone||'')}" placeholder="10-digit number" class="w-36 bg-slate-800 border ${s.phone?'border-slate-700':'border-red-500/60'} rounded px-2 py-1 text-sm text-white"></div>`).join('')||'<div class="text-slate-500 text-xs">No staff yet</div>'}
@@ -515,37 +523,43 @@ window.savePhones=()=>{const bad=[],upd=[];
  if(bad.length)return toast('Fix number for: '+bad.slice(0,3).join(', ')+(bad.length>3?' +'+(bad.length-3)+' more':''),'e');
  let ch=0;upd.forEach(([s,v])=>{if((s.phone||'')!==v){s.phone=v;ch++}});
  if(!ch)return toast('Nothing changed');saveCore();renderPhones();renderOpLate();klog(`phone numbers saved: ${ch}`);toast(`Saved ${ch} number(s)`,'s')};
-function opSummary(){renderOpLate();const{o}=todayData();$('opSum').textContent=`Today: Present ${o.Present.length} · Late ${o.Late.length} · Half-day ${o['Half-Day'].length} · Absent/Not arrived ${o.Absent.length} (of ${S.staff.length})`}
+function opSummary(){renderOpLate();const{o}=todayData();$('opSum').textContent=`Today: Present ${o.Present.length} · Late ${o.Late.length} · Half-day ${o['Half-Day'].length} · Absent/Not arrived ${o.Absent.length} (of ${reportStaff().length})`}
 window.waOpen=p=>window.open(p?`https://wa.me/${p}?text=${window._waT}`:`https://wa.me/?text=${window._waT}`,'_blank');
 function waSend(tx){if(!S.staff.length)return toast('No staff registered yet','e');window._waT=encodeURIComponent(tx);
  const ph=(S.settings.phones||'').split(',').map(p=>p.replace(/\D/g,'')).filter(Boolean).map(p=>p.length===10?'91'+p:p);
  if(ph.length===0)return waOpen('');if(ph.length===1)return waOpen(ph[0]);
  $('waList').innerHTML=ph.map(p=>`<button onclick="waOpen('${p}')" class="w-full bg-green-600 py-2 rounded-xl font-bold">Send to +${p}</button>`).join('')+`<button onclick="waOpen('')" class="w-full bg-slate-700 py-2 rounded-xl">Choose another contact</button>`;$('waM').classList.add('on')}
 window.sendWA=()=>waSend(reportText());
-function todayPDF(ds=ld()){const{o}=dayData(ds);const d=new window.jspdf.jsPDF();d.setFontSize(14);d.text('Delhi School of Brilliants - Attendance Report',14,15);d.setFontSize(10);
- d.text(`${fd(ds)}   Total ${S.staff.length} | Present ${o.Present.length} | Late ${o.Late.length} | Half-Day ${o['Half-Day'].length} | Absent ${o.Absent.length}`,14,22);
- const body=[];['Present','Late','Half-Day','Absent'].forEach(k=>o[k].forEach(x=>body.push([x.s.id,x.s.name,catName(x.s.cat),k,x.in,x.out])));
- d.autoTable({startY:27,styles:{fontSize:9},head:[['Code','Name','Category','Status','IN','OUT']],body});return d}
-window.dlTodayPDF=()=>{if(!S.staff.length)return toast('No staff registered yet','e');todayPDF().save(`DSB_Attendance_${ld()}.pdf`);toast('PDF downloaded','s')};
-function rangeStats(f,t){const ds=datesOf(f,t);return{ds,rows:sortedStaff().map(s=>{const c={P:0,L:0,HD:0,A:0,OFF:0,w:0};const codes=ds.map(d=>{const k=dayCode(s,d);if(c[k]!==undefined)c[k]++;if(k==='P'||k==='L'||k==='HD'||k==='A')c.w++;return k});return{s,c,codes}})}}
-function rangeText(f,t){if(f===t)return reportText(f);let x=`🏫 *Delhi School of Brilliants*\n📋 *Attendance Report*\n📅 ${fd(f)} to ${fd(t)}\n`;
- rangeStats(f,t).rows.forEach(({s,c})=>x+=`\n• ${s.name} (${s.id}): P ${c.P} | L ${c.L} | HD ${c.HD} | A ${c.A}`);
- return x+`\n\n(P=Present, L=Late, HD=Half-day, A=Absent. Sundays/holidays not counted)`}
-function rangePDF(f,t){if(f===t)return todayPDF(f);const{ds,rows}=rangeStats(f,t);const d=new window.jspdf.jsPDF('l');d.setFontSize(14);d.text('Delhi School of Brilliants - Attendance Report',14,14);d.setFontSize(10);
+function todayPDF(ds=ld(),cat){const d=new window.jspdf.jsPDF();
+ catList(cat).forEach((c,i)=>{if(i)d.addPage();const{o}=dayData(ds,c);
+  d.setFontSize(14);d.text('Delhi School of Brilliants - Attendance Report',14,15);d.setFontSize(10);
+  d.text(`${catName(c)}   ${fd(ds)}   Total ${reportStaff(c).length} | Present ${o.Present.length} | Late ${o.Late.length} | Half-Day ${o['Half-Day'].length} | Absent ${o.Absent.length}`,14,22);
+  const body=[];['Present','Late','Half-Day','Absent'].forEach(k=>o[k].forEach(x=>body.push([x.s.id,x.s.name,k,x.in,x.out])));
+  d.autoTable({startY:27,styles:{fontSize:9},head:[['Code','Name','Status','IN','OUT']],body})});
+ return d}
+window.dlTodayPDF=()=>{if(!reportStaff().length)return toast('No staff registered yet','e');todayPDF(ld()).save(`DSB_Attendance_${ld()}.pdf`);toast('PDF downloaded','s')};
+function rangeStats(f,t,cat){const ds=datesOf(f,t);return{ds,rows:reportStaff(cat).map(s=>{const c={P:0,L:0,HD:0,A:0,OFF:0,w:0};const codes=ds.map(d=>{const k=dayCode(s,d);if(c[k]!==undefined)c[k]++;if(k==='P'||k==='L'||k==='HD'||k==='A')c.w++;return k});return{s,c,codes}})}}
+function rangeText(f,t,cat){if(f===t)return reportText(f,cat);let x=`🏫 *Delhi School of Brilliants*\n📋 *Attendance Report*\n📅 ${fd(f)} to ${fd(t)}\n`;
+ catList(cat).forEach(k=>{x+=`\n👥 *${catName(k)}*\n`;rangeStats(f,t,k).rows.forEach(({s,c})=>x+=`\n• ${s.name} (${s.id}): P ${c.P} | L ${c.L} | HD ${c.HD} | A ${c.A}`);x+='\n'});
+ return x+`\n(P=Present, L=Late, HD=Half-day, A=Absent. Sundays/holidays not counted)`}
+function rangePDF(f,t,cat){if(f===t)return todayPDF(f,cat);const d=new window.jspdf.jsPDF('l');d.setFontSize(14);d.text('Delhi School of Brilliants - Attendance Report',14,14);d.setFontSize(10);
  d.text(`${fd(f)} to ${fd(t)}   (P=Present, L=Late, HD=Half-day, A=Absent, OFF=Sunday/Holiday)`,14,20);
- d.autoTable({startY:25,styles:{fontSize:8},head:[['Code','Name','Category','Days counted','Present','Late','Half-day','Absent']],body:rows.map(({s,c})=>[s.id,s.name,catName(s.cat),c.w,c.P,c.L,c.HD,c.A])});
- if(ds.length<=31){d.addPage();d.setFontSize(12);d.text('Day-wise attendance (date = day of month)',14,12);
-  d.autoTable({startY:16,styles:{fontSize:6,cellPadding:1,halign:'center'},columnStyles:{0:{halign:'left',cellWidth:32}},head:[['Name',...ds.map(x=>x.slice(8))]],body:rows.map(({s,codes})=>[s.name,...codes]),
-   didParseCell:g=>{if(g.section==='body'&&g.column.index>0){const v=g.cell.raw;if(v==='A')g.cell.styles.fillColor=[254,202,202];else if(v==='L')g.cell.styles.fillColor=[254,240,138];else if(v==='HD')g.cell.styles.fillColor=[253,186,116];else if(v==='OFF')g.cell.styles.fillColor=[226,232,240]}}})}
- if($('rpTimes').checked){const M={P:'Present',L:'Late',HD:'Half-Day',A:'Absent'},body=[];rows.forEach(({s,codes})=>codes.forEach((k,i)=>{if(M[k]){const r=A[ds[i]]?.[s.id];body.push([fd(ds[i]),s.id,s.name,M[k],r?punchText(r):'--'])}}));
-  d.addPage();d.setFontSize(12);d.text('IN / OUT times (all punches of the day)',14,12);d.autoTable({startY:16,styles:{fontSize:7},head:[['Date','Code','Name','Status','Punches (IN-OUT)']],body})}
+ catList(cat).forEach((k,i)=>{if(i)d.addPage();const{ds,rows}=rangeStats(f,t,k);
+  d.setFontSize(12);d.text(`${catName(k)} - summary`,14,i?12:26);
+  d.autoTable({startY:i?16:30,styles:{fontSize:8},head:[['Code','Name','Category','Days counted','Present','Late','Half-day','Absent']],body:rows.map(({s,c})=>[s.id,s.name,catName(s.cat),c.w,c.P,c.L,c.HD,c.A])});
+  if(ds.length<=31){d.addPage();d.setFontSize(12);d.text(`${catName(k)} - day-wise attendance (date = day of month)`,14,12);
+   d.autoTable({startY:16,styles:{fontSize:6,cellPadding:1,halign:'center'},columnStyles:{0:{halign:'left',cellWidth:32}},head:[['Name',...ds.map(x=>x.slice(8))]],body:rows.map(({s,codes})=>[s.name,...codes]),
+    didParseCell:g=>{if(g.section==='body'&&g.column.index>0){const v=g.cell.raw;if(v==='A')g.cell.styles.fillColor=[254,202,202];else if(v==='L')g.cell.styles.fillColor=[254,240,138];else if(v==='HD')g.cell.styles.fillColor=[253,186,116];else if(v==='OFF')g.cell.styles.fillColor=[226,232,240]}}})}
+  if($('rpTimes').checked){const M={P:'Present',L:'Late',HD:'Half-Day',A:'Absent'},body=[];rows.forEach(({s,codes})=>codes.forEach((k2,i2)=>{if(M[k2]){const r=A[ds[i2]]?.[s.id];body.push([fd(ds[i2]),s.id,s.name,M[k2],r?punchText(r):'--'])}}));
+   d.addPage();d.setFontSize(12);d.text(`${catName(k)} - IN / OUT times`,14,12);d.autoTable({startY:16,styles:{fontSize:7},head:[['Date','Code','Name','Status','Punches (IN-OUT)']],body})}
+ });
  return d}
 async function loadRange(f,t){const ms=new Set(datesOf(f,t).map(d=>d.slice(0,7)));for(const m of ms)await fetchMonth(m)}
 const rpRange=()=>{let f=$('rpFrom').value||ld(),t=$('rpTo').value||f;if(f>t)[f,t]=[t,f];if((new Date(t)-new Date(f))/864e5>61){toast('Maximum 62 days at a time','e');return null}return{f,t}};
 window.rpQuick=k=>{const n=new Date();let f,t;if(k==='today')f=t=ld();else if(k==='yest'){const d=new Date(n);d.setDate(d.getDate()-1);f=t=ld(d)}else if(k==='month'){f=ld(new Date(n.getFullYear(),n.getMonth(),1));t=ld()}else{f=ld(new Date(n.getFullYear(),n.getMonth()-1,1));t=ld(new Date(n.getFullYear(),n.getMonth(),0))}$('rpFrom').value=f;$('rpTo').value=t};
-window.rpWA=async()=>{const r=rpRange();if(!r)return;await loadRange(r.f,r.t);waSend(rangeText(r.f,r.t))};
-window.rpPDF=async()=>{const r=rpRange();if(!r||!S.staff.length)return toast('Nothing to export','e');await loadRange(r.f,r.t);rangePDF(r.f,r.t).save(`DSB_Attendance_${r.f===r.t?r.f:r.f+'_to_'+r.t}.pdf`);toast('PDF downloaded','s')};
-window.rpShare=async()=>{const r=rpRange();if(!r||!S.staff.length)return toast('Nothing to export','e');await loadRange(r.f,r.t);const d=rangePDF(r.f,r.t),nm=`DSB_Attendance_${r.f===r.t?r.f:r.f+'_to_'+r.t}.pdf`,f=new File([d.output('blob')],nm,{type:'application/pdf'});
+window.rpWA=async()=>{const r=rpRange();if(!r)return;await loadRange(r.f,r.t);waSend(rangeText(r.f,r.t,selCat()))};
+window.rpPDF=async()=>{const r=rpRange();if(!r||!reportStaff().length)return toast('Nothing to export','e');await loadRange(r.f,r.t);const c=selCat();rangePDF(r.f,r.t,c).save(`DSB_Attendance_${r.f===r.t?r.f:r.f+'_to_'+r.t}${c?'_'+c:''}.pdf`);toast('PDF downloaded','s')};
+window.rpShare=async()=>{const r=rpRange();if(!r||!reportStaff().length)return toast('Nothing to export','e');await loadRange(r.f,r.t);const c=selCat(),d=rangePDF(r.f,r.t,c),nm=`DSB_Attendance_${r.f===r.t?r.f:r.f+'_to_'+r.t}${c?'_'+c:''}.pdf`,f=new File([d.output('blob')],nm,{type:'application/pdf'});
  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'DSB Attendance'});return}}catch(e){if(e.name==='AbortError')return}
  d.save(nm);toast('PDF downloaded - attach it in WhatsApp','s')};
 
@@ -564,6 +578,24 @@ window.rescanFace=(id,mode)=>{const s=S.staff.find(x=>x.id===id);if(!s)return;re
 async function openRec(){$('rec').classList.add('on');opSummary();fillRs();renderPhones();if(!$('rpFrom').value)rpQuick('today');$('rSaveBtn').classList.add('hidden');$('rScanBtn').classList.remove('hidden');$('rScanBtn').disabled=false;$('rimg').classList.add('hidden');$('rbar').style.width=0;samples=[];photo=null;
  $('rName').value='';$('rRole').value='';$('rPhone').value='';try{rStream=await camera($('rv'))}catch(e){toast('Camera denied','e')}}
 window.closeRec=()=>{rescanId=null;rescanUI(false);$('rec').classList.remove('on');rStream&&rStream.getTracks().forEach(t=>t.stop())};
+/* Face-centred photo helpers: the photo is cut as a square around the detected face, not the frame centre */
+function faceCropURL(src,box,W,H){const side=Math.min(Math.max(box.width,box.height)*1.7,Math.min(W,H));
+ let x=box.x+box.width/2-side/2,y=box.y+box.height/2-side/2;x=Math.max(0,Math.min(x,W-side));y=Math.max(0,Math.min(y,H-side));
+ const c=document.createElement('canvas');c.width=c.height=96;c.getContext('2d').drawImage(src,x,y,side,side,0,0,96,96);return c.toDataURL('image/jpeg',.5)}
+window.centerPhoto=async s=>{if(!s.photo)return 'none';const img=new Image();img.src=s.photo;await img.decode();
+ const U=document.createElement('canvas');U.width=U.height=288;U.getContext('2d').drawImage(img,0,0,288,288);
+ let det=await faceapi.detectSingleFace(U,new faceapi.SsdMobilenetv1Options({minConfidence:.3}));
+ if(!det&&tinyOK)det=await faceapi.detectSingleFace(U,new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.3}));
+ if(!det)return 'none';
+ const cx=(det.box.x+det.box.width/2)/288-.5,cy=(det.box.y+det.box.height/2)/288-.5;
+ if(Math.abs(cx)<.06&&Math.abs(cy)<.06)return 'ok';
+ s.photo=faceCropURL(U,det.box,288,288);return 'centered'};
+window.centerOne=async id=>{const s=S.staff.find(x=>x.id===id);if(!s)return;if(!ready)return toast('AI still loading','e');
+ const r=await centerPhoto(s);if(r==='none')return toast(`No clear face in ${s.name}'s photo - please re-scan`,'e');
+ if(r==='centered'){saveCore();renderStaff();toast('Photo centred','s')}else toast('Already centred','s')};
+window.centerAllPhotos=async()=>{if(!ready)return toast('AI still loading','e');const list=S.staff.filter(s=>s.photo);let c=0,ok=0,no=[];
+ for(let i=0;i<list.length;i++){const s=list[i];toast(`Centring ${i+1}/${list.length}: ${s.name}`);const r=await centerPhoto(s);if(r==='centered')c++;else if(r==='ok')ok++;else no.push(s.name)}
+ saveCore();renderStaff();alert(`Photos centred: ${c}\nAlready centred: ${ok}\nFace not found (please re-scan): ${no.join(', ')||'none'}`)};
 window.deepScan=async()=>{if(!ready)return toast('AI still loading','e');const b=$('rScanBtn');b.disabled=true;samples=[];photo=null;$('rbar').style.width=0;
  const v=$('rv'),bad={dark:0,bright:0,none:0,small:0},fs=[],tot=9;let y0=0,p0=0,sgn=0,got=0;
  const pose=d=>{const q=d.landmarks.positions,L=q[0],R=q[16];return{y:(q[30].x-L.x)/(R.x-L.x)-0.5,p:(q[30].y-q[27].y)/(q[8].y-q[27].y)}};
@@ -580,7 +612,7 @@ window.deepScan=async()=>{if(!ready)return toast('AI still loading','e');const b
     if(!d)bad.none++;else if(d.detection.box.width<110)bad.small++;else{const o=pose(d);
      if(st.ok(o)){const ds=Array.from(d.descriptor).map(x=>+x.toFixed(3));samples.push(ds);
       if(si===0){fs.push(ds);y0=(y0*c+o.y)/(c+1);p0=(p0*c+o.p)/(c+1);
-       if(!photo){const cv=document.createElement('canvas');cv.width=cv.height=96;const vw=v.videoWidth,vh=v.videoHeight,sz=Math.min(vw,vh);cv.getContext('2d').drawImage(v,(vw-sz)/2,(vh-sz)/2,sz,sz,0,0,96,96);photo=cv.toDataURL('image/jpeg',.5)}}
+       if(!photo){photo=faceCropURL(v,d.detection.box,v.videoWidth,v.videoHeight)}}
       if(st.set&&c===0)st.set(o);
       c++;got++;$('rbar').style.width=Math.round(got/tot*100)+'%'}}}}catch(e){}
    await new Promise(r=>setTimeout(r,350))}

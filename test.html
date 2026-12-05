@@ -87,7 +87,7 @@ body{font-family:system-ui,sans-serif;background:#020617;color:#f1f5f9}
    <div class="gp rounded-xl overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-800/60 text-xs uppercase"><tr><th class="p-3">Staff</th><th class="p-3">Base</th><th class="p-3">Abs / HD / Late</th><th class="p-3">Ded. days</th><th class="p-3">Net</th></tr></thead><tbody id="payTb" class="divide-y divide-slate-800"></tbody></table></div></div>
   <div id="t-staff" class="tc hidden">
    <div class="flex gap-2 mb-4"><input id="q" class="inp" placeholder="Search by ID or name..." oninput="renderStaff()"><select id="qc" class="inp !w-40" onchange="renderStaff()"><option value="">All</option><option value="Teacher">Teacher</option><option value="Driver">Driver</option><option value="Maid">Maid</option><option value="Helper">Helping Staff</option></select></div>
-   <div id="staffList" class="grid md:grid-cols-2 gap-3"></div></div>
+   <button onclick="centerAllPhotos()" class="w-full mb-4 bg-slate-700 py-2 rounded-lg font-bold text-sm">🎯 Center all staff photos</button><div id="staffList" class="grid md:grid-cols-2 gap-3"></div></div>
   <div id="t-cal" class="tc hidden"><div class="gp p-4 rounded-xl max-w-2xl mx-auto">
    <div class="flex justify-between items-center mb-3"><button onclick="calMove(-1)" class="bg-slate-800 px-3 py-1.5 rounded-lg">‹</button><b id="calTitle"></b><button onclick="calMove(1)" class="bg-slate-800 px-3 py-1.5 rounded-lg">›</button></div>
    <div class="grid grid-cols-7 gap-1 text-center text-xs text-slate-400 mb-1"><div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div></div>
@@ -390,7 +390,7 @@ function detailRows(ym){const R=[];sortedStaff().forEach(s=>{const c=calc(s,ym),
  L.sort((a,b)=>a[0]<b[0]?-1:1).forEach(l=>R.push([fd(l[0]),s.id,s.name,l[1],l[2],l[3],l[4],l[5]]))});return R}
 function gapRows(ym){const R=[];sortedStaff().forEach(s=>{calc(s,ym).gp.forEach(x=>R.push([fd(x.d),s.id,s.name,x.txt,hmm(x.gap)]))});return R}
 window.loadPay=async()=>{const ym=$('payMonth').value||ld().slice(0,7);await fetchMonth(ym);
- $('payTb').innerHTML=S.staff.map(s=>{const c=calc(s,ym),dd=a=>a.map(x=>x.d.slice(8)).join(', ');
+ $('payTb').innerHTML=sortedStaff().map(s=>{const c=calc(s,ym),dd=a=>a.map(x=>x.d.slice(8)).join(', ');
   const det=[c.ab.length?`<span class="text-red-400">Absent: ${dd(c.ab)}</span>`:'',c.hd.length?`<span class="text-yellow-400">Half-day: ${dd(c.hd)}</span>`:'',c.lt.length?`<span class="text-blue-400">Late: ${dd(c.lt)}${c.grp?` → -${c.grp*.5} day`:''}</span>`:'',c.gp.length?`<span class="text-red-400">Gap (not deducted): ${c.gp.map(x=>x.d.slice(8)+' ('+hmm(x.gap)+')').join(', ')}</span>`:''].filter(Boolean).join('<br>');
   return`<tr><td class="p-3"><b>${esc(s.name)}</b><div class="text-xs text-slate-400">${esc(s.id)} · ${catName(s.cat)}</div></td><td class="p-3">₹${c.base}${c.base?'':' <span class="text-amber-400">⚠ set salary</span>'}</td><td class="p-3 text-xs">Abs <b class="text-red-400">${c.ab.length}</b> · HD <b class="text-yellow-400">${c.hd.length}</b> · Late <b class="text-blue-400">${c.lt.length}</b><div class="mt-1">${det}</div></td><td class="p-3 text-red-400 font-bold">${c.ded}</td><td class="p-3 text-emerald-400 font-black">₹${c.net}</td></tr>`}).join('')||'<tr><td class="p-4 text-slate-500" colspan="5">No staff</td></tr>'};
 window.dlXLSX=()=>{if(!window.XLSX)return toast('Excel library not loaded (check internet)','e');const ym=$('payMonth').value||ld().slice(0,7);
@@ -413,7 +413,7 @@ const cen=ds=>ds[0].map((_,i)=>ds.reduce((a,x)=>a+x[i],0)/ds.length);
 function nearest(smp,ex){const c=cen(smp);return S.staff.filter(s=>s.id!==ex&&(s.faceDescriptors||[]).length).map(s=>({s,d:dist(c,cen(s.faceDescriptors))})).sort((a,b)=>a.d-b.d)}
 function similar(s){if(!(s.faceDescriptors||[]).length)return null;const r=nearest(s.faceDescriptors,s.id)[0];return r?{o:r.s,d:r.d}:null}
 window.renderStaff=()=>{const q=$('q').value.trim().toLowerCase(),qc=$('qc').value;
- $('staffList').innerHTML=S.staff.filter(s=>(!q||s.id.toLowerCase().includes(q)||s.name.toLowerCase().includes(q))&&(!qc||(s.cat||'Teacher')===qc)).map(s=>{const T=timing(s,ld());return`
+ $('staffList').innerHTML=sortedStaff().filter(s=>(!q||s.id.toLowerCase().includes(q)||s.name.toLowerCase().includes(q))&&(!qc||(s.cat||'Teacher')===qc)).map(s=>{const T=timing(s,ld());return`
  <div class="gp p-3 rounded-xl flex gap-3"><img src="${s.photo||''}" class="w-14 h-14 rounded-full object-cover bg-slate-800 shrink-0">
  <div class="flex-1 min-w-0"><div class="font-bold truncate">${esc(s.name)} <span class="text-xs text-indigo-300">${esc(s.id)}</span></div>
  ${s.salary?'':'<div class="text-xs text-amber-400">⚠ Salary not set</div>'}${(()=>{const m=similar(s);return m&&m.d<0.5?`<div class="text-xs text-red-400">⚠ Face looks similar to ${esc(m.o.name)} (${m.d.toFixed(2)}) - ask operator to re-scan</div>`:''})()}
@@ -427,7 +427,7 @@ window.renderStaff=()=>{const q=$('q').value.trim().toLowerCase(),qc=$('qc').val
   <label class="col-span-2 flex items-center gap-2 text-xs"><input id="ad_${s.id}" type="checkbox" ${s.admin?'checked':''}> Admin (leave out of staff attendance reports)</label>
   <label class="col-span-2">WhatsApp number (for late reminders)<input id="ph_${s.id}" type="tel" inputmode="numeric" value="${esc(s.phone||'')}" placeholder="98XXXXXXXX" class="inp !p-1"></label></div>
  <div class="text-[11px] text-slate-400 mb-2">Blank IN/OUT = default (${hmf(T.start)} – ${hmf(T.close)})</div>
- <div class="flex gap-2"><button onclick="saveStaff('${s.id}')" class="flex-1 bg-emerald-600 py-1.5 rounded font-bold text-sm">Save</button><button onclick="delStaff('${s.id}')" class="bg-red-600/30 text-red-400 px-3 rounded">🗑</button></div></div></div>`}).join('')||'<p class="text-slate-500">No staff found.</p>'};
+ <div class="flex gap-2"><button onclick="centerOne('${s.id}')" class="bg-slate-700 px-3 rounded text-xs">🎯 Center photo</button><button onclick="saveStaff('${s.id}')" class="flex-1 bg-emerald-600 py-1.5 rounded font-bold text-sm">Save</button><button onclick="delStaff('${s.id}')" class="bg-red-600/30 text-red-400 px-3 rounded">🗑</button></div></div></div>`}).join('')||'<p class="text-slate-500">No staff found.</p>'};
 window.saveStaff=id=>{const s=S.staff.find(x=>x.id===id);if(!s)return;
  const i=$('ci_'+id).value,o=$('co_'+id).value;if(i&&o&&i>=o)return toast('OUT time must be after IN time','e');
  const nm=$('nm_'+id).value.trim();if(!nm)return toast('Name cannot be empty','e');s.name=nm;
@@ -513,7 +513,7 @@ window.sendLate=(id,ds)=>{ds=ds||ld();const s=S.staff.find(x=>x.id===id);if(!s)r
  window._waT=encodeURIComponent(lateText(s,ds));const p=(s.phone||'').replace(/\D/g,''),ph=p.length===10?'91'+p:p;
  if(!ph)toast('No WhatsApp number saved for '+s.name+' - choose the contact in WhatsApp','e');
  waOpen(ph);const r=A[ds][id];r.lateMsg=hm();saveAtt(ds,id);klog(`late msg: ${s.name} ${lateMin(s,ds)} min`);refreshAdmin()};
-function renderOpLate(){const ds=ld();const rows=reportStaff().map(s=>({s,m:lateMin(s,ds)})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m);
+function renderOpLate(){const ds=ld();const rows=reportStaff().map(s=>({s,m:lateMin(s,ds)})).filter(x=>x.m>0);
  $('opLate').innerHTML=rows.map(({s,m})=>{const L=lateMonth(s,ds),r=A[ds][s.id];return`<div class="flex items-center justify-between gap-2 bg-slate-900 rounded-lg px-3 py-2"><div class="min-w-0"><div class="font-bold truncate">${esc(s.name)}</div><div class="text-xs text-amber-300">${m} min today · month total ${L.tot} min (${L.n} days)${s.phone?'':' · <span class="text-red-400">no number</span>'}</div></div><button onclick="sendLate('${s.id}')" class="shrink-0 bg-green-600 px-3 py-1.5 rounded-lg text-xs font-bold">💬 ${r.lateMsg?'✔ '+r.lateMsg:'Send'}</button></div>`}).join('')||'<div class="text-slate-500 text-xs">No one is late today 👍</div>'}
 function renderPhones(){const n=S.staff.filter(s=>s.phone).length;$('phCount').textContent=`(${n} of ${S.staff.length} saved)`;
  $('opPhones').innerHTML=sortedStaff().map(s=>`<div class="flex items-center gap-2 bg-slate-900 rounded-lg px-2 py-1.5"><div class="flex-1 min-w-0 text-sm truncate">${esc(s.name)} <span class="text-[10px] text-slate-500">${esc(s.id)}</span></div><input id="pn_${s.id}" type="tel" inputmode="numeric" maxlength="13" value="${esc(s.phone||'')}" placeholder="10-digit number" class="w-36 bg-slate-800 border ${s.phone?'border-slate-700':'border-red-500/60'} rounded px-2 py-1 text-sm text-white"></div>`).join('')||'<div class="text-slate-500 text-xs">No staff yet</div>'}
@@ -578,6 +578,24 @@ window.rescanFace=(id,mode)=>{const s=S.staff.find(x=>x.id===id);if(!s)return;re
 async function openRec(){$('rec').classList.add('on');opSummary();fillRs();renderPhones();if(!$('rpFrom').value)rpQuick('today');$('rSaveBtn').classList.add('hidden');$('rScanBtn').classList.remove('hidden');$('rScanBtn').disabled=false;$('rimg').classList.add('hidden');$('rbar').style.width=0;samples=[];photo=null;
  $('rName').value='';$('rRole').value='';$('rPhone').value='';try{rStream=await camera($('rv'))}catch(e){toast('Camera denied','e')}}
 window.closeRec=()=>{rescanId=null;rescanUI(false);$('rec').classList.remove('on');rStream&&rStream.getTracks().forEach(t=>t.stop())};
+/* Face-centred photo helpers: the photo is cut as a square around the detected face, not the frame centre */
+function faceCropURL(src,box,W,H){const side=Math.min(Math.max(box.width,box.height)*1.7,Math.min(W,H));
+ let x=box.x+box.width/2-side/2,y=box.y+box.height/2-side/2;x=Math.max(0,Math.min(x,W-side));y=Math.max(0,Math.min(y,H-side));
+ const c=document.createElement('canvas');c.width=c.height=96;c.getContext('2d').drawImage(src,x,y,side,side,0,0,96,96);return c.toDataURL('image/jpeg',.5)}
+window.centerPhoto=async s=>{if(!s.photo)return 'none';const img=new Image();img.src=s.photo;await img.decode();
+ const U=document.createElement('canvas');U.width=U.height=288;U.getContext('2d').drawImage(img,0,0,288,288);
+ let det=await faceapi.detectSingleFace(U,new faceapi.SsdMobilenetv1Options({minConfidence:.3}));
+ if(!det&&tinyOK)det=await faceapi.detectSingleFace(U,new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.3}));
+ if(!det)return 'none';
+ const cx=(det.box.x+det.box.width/2)/288-.5,cy=(det.box.y+det.box.height/2)/288-.5;
+ if(Math.abs(cx)<.06&&Math.abs(cy)<.06)return 'ok';
+ s.photo=faceCropURL(U,det.box,288,288);return 'centered'};
+window.centerOne=async id=>{const s=S.staff.find(x=>x.id===id);if(!s)return;if(!ready)return toast('AI still loading','e');
+ const r=await centerPhoto(s);if(r==='none')return toast(`No clear face in ${s.name}'s photo - please re-scan`,'e');
+ if(r==='centered'){saveCore();renderStaff();toast('Photo centred','s')}else toast('Already centred','s')};
+window.centerAllPhotos=async()=>{if(!ready)return toast('AI still loading','e');const list=S.staff.filter(s=>s.photo);let c=0,ok=0,no=[];
+ for(let i=0;i<list.length;i++){const s=list[i];toast(`Centring ${i+1}/${list.length}: ${s.name}`);const r=await centerPhoto(s);if(r==='centered')c++;else if(r==='ok')ok++;else no.push(s.name)}
+ saveCore();renderStaff();alert(`Photos centred: ${c}\nAlready centred: ${ok}\nFace not found (please re-scan): ${no.join(', ')||'none'}`)};
 window.deepScan=async()=>{if(!ready)return toast('AI still loading','e');const b=$('rScanBtn');b.disabled=true;samples=[];photo=null;$('rbar').style.width=0;
  const v=$('rv'),bad={dark:0,bright:0,none:0,small:0},fs=[],tot=9;let y0=0,p0=0,sgn=0,got=0;
  const pose=d=>{const q=d.landmarks.positions,L=q[0],R=q[16];return{y:(q[30].x-L.x)/(R.x-L.x)-0.5,p:(q[30].y-q[27].y)/(q[8].y-q[27].y)}};
@@ -594,7 +612,7 @@ window.deepScan=async()=>{if(!ready)return toast('AI still loading','e');const b
     if(!d)bad.none++;else if(d.detection.box.width<110)bad.small++;else{const o=pose(d);
      if(st.ok(o)){const ds=Array.from(d.descriptor).map(x=>+x.toFixed(3));samples.push(ds);
       if(si===0){fs.push(ds);y0=(y0*c+o.y)/(c+1);p0=(p0*c+o.p)/(c+1);
-       if(!photo){const cv=document.createElement('canvas');cv.width=cv.height=96;const vw=v.videoWidth,vh=v.videoHeight,sz=Math.min(vw,vh);cv.getContext('2d').drawImage(v,(vw-sz)/2,(vh-sz)/2,sz,sz,0,0,96,96);photo=cv.toDataURL('image/jpeg',.5)}}
+       if(!photo){photo=faceCropURL(v,d.detection.box,v.videoWidth,v.videoHeight)}}
       if(st.set&&c===0)st.set(o);
       c++;got++;$('rbar').style.width=Math.round(got/tot*100)+'%'}}}}catch(e){}
    await new Promise(r=>setTimeout(r,350))}
